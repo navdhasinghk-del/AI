@@ -16,8 +16,8 @@ export default function FinalResult({ questions, evaluations, onRestart }) {
 
   function trophyEmoji() {
     if (average >= 8) return '🏆'
-    if (average >= 6) return '🎖️'
-    if (average >= 4) return '📚'
+    if (average >= 6) return '🎯'
+    if (average >= 4) return '👍'
     return '💪'
   }
 
@@ -70,7 +70,7 @@ export default function FinalResult({ questions, evaluations, onRestart }) {
           onClick={onRestart}
           aria-label="Start a new viva session with a different video"
         >
-          <span aria-hidden="true">🔁</span>
+          <span aria-hidden="true">🔄</span>
           Start Over
         </button>
       </div>

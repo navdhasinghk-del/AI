@@ -4,7 +4,7 @@
  * Both functions throw a plain Error with a human-readable message on failure.
  */
 
-const BASE_URL = 'http://localhost:8000'
+const BASE_URL = 'https://ai-72ik.onrender.com'
 
 /**
  * Analyse a YouTube video — returns title, summary, and 3 questions.
