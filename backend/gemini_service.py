@@ -4,7 +4,7 @@ All Google Gemini API calls are isolated here so the evaluation logic
 can be customised or swapped without touching the rest of the backend.
 
 Uses: google-genai SDK  (google.genai)
-Model: gemini-2.5-flash
+Model: gemini-3.5-flash-lite
 """
 
 import json
@@ -97,7 +97,7 @@ Respond ONLY with valid JSON in this exact format (no extra text, no markdown):
 
     for attempt in range(2):
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
         )
         raw_text = response.text
@@ -174,7 +174,7 @@ Scoring guide:
     clean_mime = mime_type.split(";")[0].strip() if mime_type else "audio/webm"
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=[
             types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime),
             prompt,
