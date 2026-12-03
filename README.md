@@ -1,142 +1,39 @@
-# AI Oral Examiner
+AI Oral Examiner
 
-Turn any YouTube video into an interactive oral viva session. Paste a URL, receive AI-generated questions, speak your answers, and get instant feedback scored by Gemini 2.5 Flash.
+By Nawadha Singh
 
----
+Live App: https://ai-nine-sepia-90.vercel.app/
+Demo Video: https://youtube.com/shorts/97N4nUs0J9s?si=qlYetmPAUWFXk2wP
 
-## Prerequisites
+About the Project
 
-| Tool | Version |
-|------|---------|
-| Python | ≥ 3.10 |
-| Node.js | ≥ 18 |
-| npm | ≥ 9 |
+Self-learners often watch YouTube videos to learn, but there is usually nobody around to take an oral test or they have to make questions for themselves. AI Oral Examiner solves this by turning any YouTube video into an interactive viva where learners can answer questions using their microphone.
 
----
+How It Works
 
-## 1 · Clone and set up API keys
+1. Paste any YouTube video link and click Analyse Video.
+2. Get a quick summary of what the video covers along with conceptual questions.
+3. Click Record Answer, speak your answer through the microphone, and submit.
+4. Receive an instant score out of 10 along with feedback on weak areas, improvements, and an ideal answer.
 
-```bash
-git clone <repo-url>
-cd ch
-```
+Built With Kiro
 
-Copy the example env file and fill in your keys:
+This project was planned, structured, and built using Kiro from start to finish. Using Kiro's spec-driven workflow, the project moved through clear requirements, system design, and implementation tasks (organized under .kiro/specs/ai-oral-examiner with requirements.md, design.md, and tasks.md) to turn the idea into a working product.
 
-```bash
-cp backend/.env.example backend/.env
-```
+Key Highlights
 
-Edit `backend/.env`:
+Instant Web Access: Originally designed as an application workflow, this version is deployed directly on the web so judges and testers can try it immediately in the browser without downloading or installing anything.
 
-```
-GEMINI_API_KEY=your_actual_gemini_key
-YOUTUBE_API_KEY=your_actual_youtube_data_api_v3_key
-```
+No Login or Sign-Up: Kept completely open without authentication barriers so evaluation and testing take just a few seconds.
 
-**Getting the keys:**
-- **Gemini API key** — [Google AI Studio](https://aistudio.google.com/app/apikey)
-- **YouTube Data API v3 key** — [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services → Enable *YouTube Data API v3* → Credentials → Create API Key
+3 Questions for Fast Evaluation: Currently set to 3 questions on purpose so checking a full viva session stays quick and smooth, while the system can easily scale to unlimited questions.
 
----
+Dynamic Questions, Not Fixed: Questions are generated fresh for each session instead of repeating fixed hardcoded prompts every time.
 
-## 2 · Backend setup
+Real Oral Evaluation: Beyond just generating questions, the system listens to spoken answers via microphone, evaluates understanding, and gives actionable feedback.
 
-```bash
-cd backend
+Smart Fallback Support: Even if a YouTube video does not have captions enabled, the app still analyses the video details so testing never gets stuck.
 
-# Create and activate a virtual environment
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS / Linux:
-source .venv/bin/activate
+Independent Builder and Accessibility Note
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Start the server (from the project root, not inside backend/)
-cd ..
-uvicorn backend.main:app --reload --port 8000
-```
-
-The API is now running at `http://localhost:8000`.  
-Interactive docs: `http://localhost:8000/docs`
-
----
-
-## 3 · Frontend setup
-
-Open a **second terminal**:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The app opens at `http://localhost:5173`.
-
----
-
-## Usage
-
-1. Paste any YouTube URL (lecture, tutorial, news video, etc.) and click **Analyse Video**.
-2. Read the 4–5 line summary of the video's topics.
-3. Answer each of the 3 questions by clicking **Record Answer**, speaking clearly, then **Stop & Submit**.
-4. Review your transcription, score (out of 10), weaknesses, improvements, and the ideal answer.
-5. After all 3 questions, view your **Viva Result** with the overall average score.
-
----
-
-## Project Structure
-
-```
-ch/
-├── backend/
-│   ├── main.py              # FastAPI routes
-│   ├── gemini_service.py    # All Gemini API calls
-│   ├── youtube_service.py   # YouTube data fetching & transcript
-│   ├── requirements.txt
-│   ├── .env                 # Your keys (gitignored)
-│   └── .env.example
-├── frontend/
-│   ├── index.html
-│   ├── vite.config.js
-│   ├── package.json
-│   └── src/
-│       ├── App.jsx
-│       ├── api.js
-│       ├── components/
-│       │   ├── VideoInput.jsx
-│       │   ├── Summary.jsx
-│       │   ├── QuestionCard.jsx
-│       │   ├── Recorder.jsx
-│       │   ├── Evaluation.jsx
-│       │   └── FinalResult.jsx
-│       └── styles/main.css
-└── .kiro/specs/ai-oral-examiner/
-    ├── requirements.md
-    ├── design.md
-    └── tasks.md
-```
-
----
-
-## Troubleshooting
-
-| Problem | Fix |
-|---------|-----|
-| `GEMINI_API_KEY is not set` | Ensure `backend/.env` exists with the key |
-| `No video found for ID` | The video may be private; try another URL |
-| Microphone not working | Allow browser microphone permissions; use Chrome or Edge |
-| `TranscriptsDisabled` warning in logs | Normal — app falls back to title + description |
-| CORS errors in browser | Confirm backend runs on port 8000 and frontend on 5173 |
-
----
-
-## Tech Stack
-
-- **Backend** — Python, FastAPI, Uvicorn, `google-genai`, `google-api-python-client`, `youtube-transcript-api`
-- **Frontend** — React 18, Vite, Web Speech API, MediaRecorder API
-- **AI** — Gemini 2.5 Flash (question generation + audio evaluation)
+Built independently by Nawadha Singh, a self-taught developer who learned programming without formal coaching and started building full-stack projects from scratch in 2026. Developed with visual accessibility needs in mind, and screen recording for the demo was done with assistance so evaluators can clearly see the end-to-end flow.
