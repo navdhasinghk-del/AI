@@ -1,19 +1,15 @@
-/**
- * api.js
- * Thin wrappers around the backend API endpoints.
- * Both functions throw a plain Error with a human-readable message on failure.
- */
+const BASE_URL = import.meta.env.VITE_API_BASE_URL
 
-const BASE_URL = 'https://ai-72ik.onrender.com'
+function getBaseUrl() {
+  if (!BASE_URL) {
+    throw new Error('VITE_API_BASE_URL is not configured.')
+  }
+  return BASE_URL.replace(/\/+$/, '')
+}
 
-/**
- * Analyse a YouTube video — returns title, summary, and 3 questions.
- *
- * @param {string} url  YouTube video URL
- * @returns {Promise<{ title: string, summary: string, questions: string[], has_transcript: boolean }>}
- */
 export async function analyzeVideo(url) {
-  const response = await fetch(`${BASE_URL}/api/analyze`, {
+  const baseUrl = getBaseUrl()
+  const response = await fetch(`${baseUrl}/api/analyze`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
@@ -31,22 +27,14 @@ export async function analyzeVideo(url) {
   return response.json()
 }
 
-/**
- * Evaluate a recorded spoken answer.
- *
- * @param {Blob}   audioBlob  Recorded audio blob
- * @param {string} mimeType   MIME type (e.g. 'audio/webm;codecs=opus')
- * @param {string} question   The viva question being answered
- * @param {number} index      Question index (0, 1, or 2)
- * @returns {Promise<{ transcription, score, weaknesses, improvements, ideal_answer }>}
- */
 export async function evaluateAnswer(audioBlob, mimeType, question, index) {
+  const baseUrl = getBaseUrl()
   const formData = new FormData()
   formData.append('audio', audioBlob, `answer_${index}.webm`)
   formData.append('question', question)
   formData.append('index', String(index))
 
-  const response = await fetch(`${BASE_URL}/api/evaluate`, {
+  const response = await fetch(`${baseUrl}/api/evaluate`, {
     method: 'POST',
     body: formData,
   })
