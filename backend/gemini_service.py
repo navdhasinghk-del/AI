@@ -1,12 +1,3 @@
-"""
-gemini_service.py
-All Google Gemini API calls are isolated here so the evaluation logic
-can be customised or swapped without touching the rest of the backend.
-
-Uses: google-genai SDK  (google.genai)
-Model: gemini-3.5-flash-lite
-"""
-
 import json
 import os
 
@@ -14,10 +5,6 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-
-# ---------------------------------------------------------------------------
-# Pydantic model for structured evaluation responses
-# ---------------------------------------------------------------------------
 
 class EvaluationResult(BaseModel):
     transcription: str = Field(description="Exact words the student said")
@@ -27,23 +14,17 @@ class EvaluationResult(BaseModel):
     ideal_answer: str = Field(description="The correct comprehensive answer")
 
 
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
-
 def _get_client() -> genai.Client:
-    """Create and return a configured Gemini client."""
+    print("[GEMINI] Creating genai.Client", flush=True)
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
+        print("[GEMINI] GEMINI_API_KEY missing", flush=True)
         raise ValueError("GEMINI_API_KEY is not set. Add it to backend/.env.")
     return genai.Client(api_key=api_key)
 
 
 def _parse_json_response(text: str) -> dict:
-    """
-    Extract and parse a JSON object from a Gemini text response.
-    Handles markdown code fences that the model sometimes adds.
-    """
+    print(f"[GEMINI] Parsing JSON response of length {len(text or '')}", flush=True)
     text = text.strip()
     start = text.find("{")
     end = text.rfind("}")
@@ -53,24 +34,8 @@ def _parse_json_response(text: str) -> dict:
     return json.loads(text)
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
-
 def generate_questions(video_content: str) -> dict:
-    """
-    Send video content to Gemini and receive a summary + 3 viva questions.
-
-    Args:
-        video_content: assembled text (title + description + transcript).
-
-    Returns:
-        { "summary": str, "questions": list[str] }  — always 3 questions.
-
-    Raises:
-        ValueError:   if Gemini returns unparseable JSON after one retry.
-        Exception:    on API or network failures.
-    """
+    print(f"[GEMINI] generate_questions called: content_len={len(video_content)}", flush=True)
     client = _get_client()
 
     prompt = f"""You are an expert examiner preparing an oral viva session.
@@ -96,32 +61,44 @@ Respond ONLY with valid JSON in this exact format (no extra text, no markdown):
 }}"""
 
     for attempt in range(2):
+        print(
+            f"[GEMINI] generate_questions attempt {attempt + 1}/2 calling model gemini-3.5-flash-lite",
+            flush=True,
+        )
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=prompt,
         )
         raw_text = response.text
+        print(
+            f"[GEMINI] generate_questions raw response len={len(raw_text or '')}",
+            flush=True,
+        )
 
         try:
             data = _parse_json_response(raw_text)
-            # Validate structure
             if "summary" not in data or "questions" not in data:
                 raise ValueError("Missing 'summary' or 'questions' keys")
             if len(data["questions"]) != 3:
                 raise ValueError(
                     f"Expected 3 questions, got {len(data['questions'])}"
                 )
+            print("[GEMINI] generate_questions succeeded with 3 questions", flush=True)
             return {
                 "summary": str(data["summary"]),
                 "questions": [str(q) for q in data["questions"]],
             }
         except (json.JSONDecodeError, ValueError, KeyError) as exc:
+            print(
+                f"[GEMINI] generate_questions parse/validation error on attempt {attempt + 1}: "
+                f"{type(exc).__name__}: {exc}",
+                flush=True,
+            )
             if attempt == 1:
                 raise ValueError(
                     f"Gemini returned unexpected output after 2 attempts. "
                     f"Last error: {exc}. Raw response: {raw_text[:500]}"
                 ) from exc
-            # else retry once more
 
 
 def evaluate_answer(
@@ -129,21 +106,10 @@ def evaluate_answer(
     mime_type: str,
     question: str,
 ) -> EvaluationResult:
-    """
-    Send audio recording + question to Gemini for transcription and evaluation.
-
-    Args:
-        audio_bytes: raw audio file bytes (webm/opus or fallback format).
-        mime_type:   MIME type reported by the browser (e.g. 'audio/webm').
-        question:    the viva question the student was answering.
-
-    Returns:
-        EvaluationResult with all five evaluation fields populated.
-
-    Raises:
-        ValueError:  if Gemini returns unparseable JSON.
-        Exception:   on API or network failures.
-    """
+    print(
+        f"[GEMINI] evaluate_answer called: mime_type={mime_type!r}, audio_bytes={len(audio_bytes)}",
+        flush=True,
+    )
     client = _get_client()
 
     prompt = f"""You are an oral examiner evaluating a student's spoken answer.
@@ -169,10 +135,10 @@ Scoring guide:
   3-4:  Some relevant points but significant gaps or misconceptions.
   0-2:  Off-topic, incoherent, or no meaningful content."""
 
-    # Normalise mime type — Gemini accepts audio/webm, audio/mp4, audio/ogg, etc.
-    # If the browser sends 'audio/webm;codecs=opus', strip the codecs parameter.
     clean_mime = mime_type.split(";")[0].strip() if mime_type else "audio/webm"
+    print(f"[GEMINI] evaluate_answer clean_mime={clean_mime!r}", flush=True)
 
+    print("[GEMINI] evaluate_answer calling model gemini-3.5-flash-lite", flush=True)
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=[
@@ -181,9 +147,11 @@ Scoring guide:
         ],
     )
     raw_text = response.text
+    print(f"[GEMINI] evaluate_answer raw response len={len(raw_text or '')}", flush=True)
 
     try:
         data = _parse_json_response(raw_text)
+        print("[GEMINI] evaluate_answer succeeded", flush=True)
         return EvaluationResult(
             transcription=str(data.get("transcription", "")),
             score=int(data.get("score", 0)),
@@ -192,6 +160,10 @@ Scoring guide:
             ideal_answer=str(data.get("ideal_answer", "")),
         )
     except (json.JSONDecodeError, ValueError, KeyError) as exc:
+        print(
+            f"[GEMINI] evaluate_answer parse error: {type(exc).__name__}: {exc}",
+            flush=True,
+        )
         raise ValueError(
             f"Gemini returned unexpected evaluation output. "
             f"Error: {exc}. Raw response: {raw_text[:500]}"

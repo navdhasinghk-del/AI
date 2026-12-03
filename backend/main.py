@@ -1,15 +1,3 @@
-"""
-main.py
-FastAPI application entry point.
-
-Routes:
-  POST /api/analyze   — analyse a YouTube video and return summary + questions
-  POST /api/evaluate  — evaluate a student's spoken answer audio
-
-Run with:
-  uvicorn backend.main:app --reload --port 8000
-"""
-
 import os
 
 from dotenv import load_dotenv
@@ -17,21 +5,23 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-# Load environment variables from backend/.env
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
+print("[MAIN] Starting main.py import", flush=True)
 
-# Support both `uvicorn backend.main:app` (from project root)
-# and `uvicorn main:app` (from inside the backend/ folder)
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
+print(
+    f"[MAIN] GEMINI_API_KEY present: {bool(os.getenv('GEMINI_API_KEY'))}, "
+    f"YOUTUBE_API_KEY present: {bool(os.getenv('YOUTUBE_API_KEY'))}",
+    flush=True,
+)
+
 try:
     from backend.youtube_service import build_video_content
     from backend.gemini_service import generate_questions, evaluate_answer
+    print("[MAIN] Imported services from backend package", flush=True)
 except ModuleNotFoundError:
-    from youtube_service import build_video_content  # type: ignore
-    from gemini_service import generate_questions, evaluate_answer  # type: ignore
-
-# ---------------------------------------------------------------------------
-# App setup
-# ---------------------------------------------------------------------------
+    from youtube_service import build_video_content
+    from gemini_service import generate_questions, evaluate_answer
+    print("[MAIN] Imported services from local module path", flush=True)
 
 app = FastAPI(
     title="AI Oral Examiner",
@@ -43,6 +33,7 @@ allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "")
 allowed_origins = [
     origin.strip() for origin in allowed_origins_env.split(",") if origin.strip()
 ]
+print(f"[MAIN] ALLOWED_ORIGINS: {allowed_origins}", flush=True)
 
 app.add_middleware(
     CORSMiddleware,
@@ -52,10 +43,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-# ---------------------------------------------------------------------------
-# Request / Response models
-# ---------------------------------------------------------------------------
 
 class AnalyzeRequest(BaseModel):
     url: str
@@ -68,38 +55,52 @@ class AnalyzeResponse(BaseModel):
     has_transcript: bool
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
-
 @app.post("/api/analyze", response_model=AnalyzeResponse)
 async def analyze_video(request: AnalyzeRequest):
-    """
-    Accept a YouTube URL, fetch video content, and generate a summary + 3 questions.
-    """
+    print(f"[ANALYZE] Received request for URL: {request.url}", flush=True)
+
     if not request.url or not request.url.strip():
+        print("[ANALYZE] Empty URL received", flush=True)
         raise HTTPException(status_code=400, detail="A YouTube URL is required.")
 
+    clean_url = request.url.strip()
+    print(f"[ANALYZE] Step 1: Calling build_video_content for {clean_url}", flush=True)
     try:
-        video_data = build_video_content(request.url.strip())
+        video_data = build_video_content(clean_url)
+        print(
+            f"[ANALYZE] Step 1 success: video_id={video_data.get('video_id')}, "
+            f"title={video_data.get('title')!r}, has_transcript={video_data.get('has_transcript')}, "
+            f"content_len={len(video_data.get('content', ''))}",
+            flush=True,
+        )
     except ValueError as exc:
+        print(f"[ANALYZE] Step 1 ValueError: {exc}", flush=True)
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
+        print(f"[ANALYZE] Step 1 Exception ({type(exc).__name__}): {exc}", flush=True)
         raise HTTPException(
             status_code=502,
             detail=f"Failed to fetch video data from YouTube: {exc}",
         )
 
+    print("[ANALYZE] Step 2: Calling generate_questions", flush=True)
     try:
         result = generate_questions(video_data["content"])
+        print(
+            f"[ANALYZE] Step 2 success: questions_count={len(result.get('questions', []))}",
+            flush=True,
+        )
     except ValueError as exc:
+        print(f"[ANALYZE] Step 2 ValueError: {exc}", flush=True)
         raise HTTPException(status_code=502, detail=str(exc))
     except Exception as exc:
+        print(f"[ANALYZE] Step 2 Exception ({type(exc).__name__}): {exc}", flush=True)
         raise HTTPException(
             status_code=502,
             detail=f"Gemini question generation failed: {exc}",
         )
 
+    print("[ANALYZE] Returning AnalyzeResponse", flush=True)
     return AnalyzeResponse(
         title=video_data["title"],
         summary=result["summary"],
@@ -114,48 +115,58 @@ async def evaluate_student_answer(
     question: str = Form(..., description="The viva question being answered"),
     index: int = Form(..., description="Question index (0, 1, or 2)"),
 ):
-    """
-    Accept a recorded audio answer, transcribe and evaluate it with Gemini.
-    """
+    print(
+        f"[EVALUATE] Received request for question index={index}, content_type={audio.content_type}",
+        flush=True,
+    )
+
     if not question.strip():
+        print("[EVALUATE] Empty question text", flush=True)
         raise HTTPException(status_code=400, detail="Question text is required.")
 
     if index not in (0, 1, 2):
+        print(f"[EVALUATE] Invalid index: {index}", flush=True)
         raise HTTPException(
             status_code=400, detail="Question index must be 0, 1, or 2."
         )
 
+    print("[EVALUATE] Reading uploaded audio bytes", flush=True)
     try:
         audio_bytes = await audio.read()
+        print(f"[EVALUATE] Read {len(audio_bytes)} audio bytes", flush=True)
     except Exception as exc:
+        print(f"[EVALUATE] Failed to read audio ({type(exc).__name__}): {exc}", flush=True)
         raise HTTPException(
             status_code=400, detail=f"Failed to read uploaded audio: {exc}"
         )
 
     if not audio_bytes:
+        print("[EVALUATE] Audio file is empty", flush=True)
         raise HTTPException(
             status_code=400, detail="Audio file is empty. Please record your answer."
         )
 
     mime_type = audio.content_type or "audio/webm"
+    print(f"[EVALUATE] Calling evaluate_answer with mime_type={mime_type}", flush=True)
 
     try:
         evaluation = evaluate_answer(audio_bytes, mime_type, question)
+        print(f"[EVALUATE] evaluate_answer success: score={evaluation.score}", flush=True)
     except ValueError as exc:
+        print(f"[EVALUATE] evaluate_answer ValueError: {exc}", flush=True)
         raise HTTPException(status_code=502, detail=str(exc))
     except Exception as exc:
+        print(f"[EVALUATE] evaluate_answer Exception ({type(exc).__name__}): {exc}", flush=True)
         raise HTTPException(
             status_code=502,
             detail=f"Gemini audio evaluation failed: {exc}",
         )
 
+    print("[EVALUATE] Returning evaluation response", flush=True)
     return evaluation.model_dump()
 
 
-# ---------------------------------------------------------------------------
-# Health check
-# ---------------------------------------------------------------------------
-
 @app.get("/api/health")
 async def health_check():
+    print("[HEALTH] Health check hit", flush=True)
     return {"status": "ok", "service": "AI Oral Examiner"}
